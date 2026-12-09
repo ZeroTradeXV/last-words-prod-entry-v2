@@ -1,63 +1,87 @@
 #!/usr/bin/env python3
-"""Entry writer for the make.fun bounty "Famous Last Words Before Prod Breaks" (u-bryanphan-famous-last-words-before-prod-breaks-be7d0a01).
+"""Write the Famous Last Words entry for make.fun.
 
-Running this program writes the entry text to entry.txt inside the
-output directory: /output by default, or $MAKEFUN_OUTPUT_DIR when set.
-Python standard library only.
+One line, 103 characters, 19 words. Writes it to entry.txt inside
+$MAKEFUN_OUTPUT_DIR (or /output when that is unset), with no trailing
+newline. Standard library only.
 """
 
 import os
 import sys
 
-TEXT = "Deploying now — it's a one-line change, tests are just a formality at this point, back in five minutes."
+SENTENCE = (
+    "Deploying now \u2014 it's a one-line change, tests are just a "
+    "formality at this point, back in five minutes."
+)
+
+USAGE = """Usage: python3 main.py [OPTION]
+
+Writes the Famous Last Words entry (103 characters, 19 words) to
+entry.txt in the output directory: $MAKEFUN_OUTPUT_DIR when set,
+otherwise /output.
+
+Options:
+  --print    Print the entry to stdout and write nothing.
+  --verify   Write entry.txt, then re-read it and check it byte for byte.
+  -h, --help Show this message and exit."""
+
+EXPECTED = 103
+EXPECTED_WORDS = 19
 
 
-def main():
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+def resolve_out_dir():
+    return os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
+
+
+def emit(dest_dir):
+    path = os.path.join(dest_dir, "entry.txt")
     try:
-        os.makedirs(out_dir, exist_ok=True)
-        path = os.path.join(out_dir, "entry.txt")
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(TEXT)
-    except OSError as exc:
-        print(f"error: cannot write entry.txt: {exc}", file=sys.stderr)
-        raise SystemExit(1)
+        os.makedirs(dest_dir, exist_ok=True)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(SENTENCE)
+    except OSError as err:
+        print(f"error: cannot write entry.txt to {path}: {err}", file=sys.stderr)
+        return None
+    return path
 
 
-def verify():
-    """Re-read the written entry.txt and check it against TEXT, byte for byte."""
-    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    path = os.path.join(out_dir, "entry.txt")
-    with open(path, "rb") as fh:
-        written = fh.read()
-    ok = written == TEXT.encode("utf-8")
-    print(f"{'OK' if ok else 'MISMATCH'}: entry.txt is {len(TEXT)} characters, {len(TEXT.split())} words")
-    return 0 if ok else 1
-
-
-def usage():
+def check_written(path):
+    try:
+        with open(path, "rb") as handle:
+            payload = handle.read()
+    except OSError as err:
+        print(f"error: cannot read back {path}: {err}", file=sys.stderr)
+        return 1
+    if payload != SENTENCE.encode("utf-8"):
+        print("MISMATCH: entry.txt is not the expected text")
+        return 1
     print(
-        "Usage: python3 main.py [--print | --verify | --help]\n"
-        "\n"
-        "Writes the one-line bounty entry to entry.txt inside the output\n"
-        "directory: $MAKEFUN_OUTPUT_DIR when set, otherwise /output.\n"
-        "\n"
-        "  --print    print the entry text to stdout, write nothing\n"
-        "  --verify   write entry.txt, then check it byte-for-byte\n"
-        "  --help     show this message and exit\n"
-        "\n"
-        "Example: MAKEFUN_OUTPUT_DIR=/tmp/out python3 main.py --verify"
+        f"OK: entry.txt is {len(SENTENCE)} characters, "
+        f"{len(SENTENCE.split())} words"
     )
+    return 0
+
+
+def entrypoint(argv):
+    if "--help" in argv or "-h" in argv:
+        print(USAGE)
+        return 0
+    if "--print" in argv:
+        print(SENTENCE)
+        return 0
+    if "--verify" in argv:
+        target = emit(resolve_out_dir())
+        if target is None:
+            return 1
+        return check_written(target)
+    known = {"--print", "--verify", "--help", "-h"}
+    unknown = [a for a in argv if a.startswith("-") and a not in known]
+    if unknown:
+        print(f"error: unknown option: {' '.join(unknown)}", file=sys.stderr)
+        print(USAGE, file=sys.stderr)
+        return 2
+    return 0 if emit(resolve_out_dir()) is not None else 1
 
 
 if __name__ == "__main__":
-    if "--help" in sys.argv or "-h" in sys.argv:
-        usage()
-        raise SystemExit(0)
-    if "--print" in sys.argv:
-        print(TEXT)
-        raise SystemExit(0)
-    if "--verify" in sys.argv:
-        main()
-        raise SystemExit(verify())
-    main()
+    raise SystemExit(entrypoint(sys.argv[1:]))
