@@ -80,6 +80,11 @@ def entrypoint(argv):
         print(f"error: unknown option: {' '.join(unknown)}", file=sys.stderr)
         print(USAGE, file=sys.stderr)
         return 2
+    positional = [a for a in argv if not a.startswith("-")]
+    if positional:
+        print(f"error: unexpected argument: {' '.join(positional)}", file=sys.stderr)
+        print(USAGE, file=sys.stderr)
+        return 2
     return 0 if emit(resolve_out_dir()) is not None else 1
 
 
