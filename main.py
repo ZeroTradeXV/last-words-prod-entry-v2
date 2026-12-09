@@ -44,7 +44,9 @@ def usage():
         "\n"
         "  --print    print the entry text to stdout, write nothing\n"
         "  --verify   write entry.txt, then check it byte-for-byte\n"
-        "  --help     show this message and exit"
+        "  --help     show this message and exit\n"
+        "\n"
+        "Example: MAKEFUN_OUTPUT_DIR=/tmp/out python3 main.py --verify"
     )
 
 
